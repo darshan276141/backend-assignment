@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  MEMBER
+}
+
+model User {
+  id       String  @id @default(uuid())
+  email    String  @unique
+  password String
+  name     String?
+
+  // Projects owned by user
+  ownedProjects Project[] @relation("UserOwnedProjects")
+
+  // Projects user is a member of
+  projectMemberships ProjectMember[] @relation("UserMemberships")
+
+  createdAt DateTime @default(now())
+}
+
+model Project {
+  id      String @id @default(uuid())
+  name    String
+
+  ownerId String
+  owner   User   @relation("UserOwnedProjects", fields: [ownerId], references: [id])
+
+  members ProjectMember[] @relation("ProjectMembers")
+
+  // ✅ FIXED: Matching relation name
+  invites Invite[] @relation("ProjectInvites")
+
+  createdAt DateTime @default(now())
+}
+
+model ProjectMember {
+  id        String @id @default(uuid())
+  userId    String
+  projectId String
+  role      Role
+
+  user    User    @relation("UserMemberships", fields: [userId], references: [id])
+  project Project @relation("ProjectMembers", fields: [projectId], references: [id])
+
+  @@unique([userId, projectId])
+}
+
+model Invite {
+  id        String   @id @default(uuid())
+  projectId String
+  email     String
+  role      Role
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  
+  project Project @relation("ProjectInvites", fields: [projectId], references: [id])
+
+  @@unique([projectId, email])
+}
